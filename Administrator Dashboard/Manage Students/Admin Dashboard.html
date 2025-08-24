@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Firm Foundation Academy - Admin Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, addDoc, setDoc, updateDoc, deleteDoc, onSnapshot, collection, query, where, getDocs, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // IMPORTANT: Global variables provided by the Canvas environment.
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+        const authToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        let db, auth, userId;
+
+        // Function to initialize Firebase and authenticate
+        async function initializeFirebase() {
+            try {
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+                
+                if (authToken) {
+                    await signInWithCustomToken(auth, authToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                // Listen for auth state changes and set the user ID
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        userId = user.uid;
+                        console.log("User authenticated with UID:", userId);
+                        // Once authenticated, start the application logic
+                        setupEventListeners();
+                        showDashboard();
+                    } else {
+                        console.log("No user is authenticated.");
+                        // Handle unauthenticated state if necessary
+                    }
+                });
+
+            } catch (error) {
+                console.error("Error initializing Firebase or signing in:", error);
+            }
+        }
+
+        // --- UI & Navigation Logic ---
+        function hideAllSections() {
+            document.getElementById('dashboard-content').classList.add('hidden');
+            document.getElementById('admin-container').classList.add('hidden');
+            document.getElementById('manage-students').classList.add('hidden');
+            document.getElementById('analytics').classList.add('hidden');
+            document.getElementById('fees').classList.add('hidden');
+            document.getElementById('manage-staff').classList.add('hidden');
+            document.getElementById('messages').classList.add('hidden');
+        }
+
+        function showDashboard() {
+            hideAllSections();
+            document.getElementById('dashboard-content').classList.remove('hidden');
+            document.getElementById('current-user-id').textContent = userId;
+        }
+
+        function showManageStudents() {
+            hideAllSections();
+            document.getElementById('admin-container').classList.remove('hidden');
+            document.getElementById('manage-students').classList.remove('hidden');
+            document.getElementById('section-title').textContent = 'Manage Students';
+            renderStudentsTable();
+        }
+
+        function showAnalytics() {
+            hideAllSections();
+            document.getElementById('admin-container').classList.remove('hidden');
+            document.getElementById('analytics').classList.remove('hidden');
+            document.getElementById('section-title').textContent = 'Financial Analytics';
+            // Placeholder for analytics logic
+        }
+
+        function showFees() {
+            hideAllSections();
+            document.getElementById('admin-container').classList.remove('hidden');
+            document.getElementById('fees').classList.remove('hidden');
+            document.getElementById('section-title').textContent = 'Fee Management';
+            // Placeholder for fee management logic
+        }
+
+        function showManageStaff() {
+            hideAllSections();
+            document.getElementById('admin-container').classList.remove('hidden');
+            document.getElementById('manage-staff').classList.remove('hidden');
+            document.getElementById('section-title').textContent = 'Manage Staff';
+            // Placeholder for staff management logic
+        }
+
+        function showMessages() {
+            hideAllSections();
+            document.getElementById('admin-container').classList.remove('hidden');
+            document.getElementById('messages').classList.remove('hidden');
+            document.getElementById('section-title').textContent = 'Send Messages';
+            renderMessages();
+        }
+
+        // --- Student Data Management (Firestore) ---
+        const studentForm = document.getElementById('student-form');
+        const studentsTableBody = document.getElementById('students-table-body');
+
+        // Render students from Firestore
+        async function renderStudentsTable() {
+            studentsTableBody.innerHTML = '<tr><td colspan="5" class="text-center py-4">Loading students...</td></tr>';
+            
+            // Define the collection path, which is public to all authenticated users
+            const collectionPath = `artifacts/${appId}/public/data/students`;
+            const q = query(collection(db, collectionPath));
+            
+            try {
+                const querySnapshot = await getDocs(q);
+                let students = [];
+                querySnapshot.forEach((doc) => {
+                    students.push({ id: doc.id, ...doc.data() });
+                });
+                
+                studentsTableBody.innerHTML = '';
+                students.forEach(student => {
+                    const row = document.createElement('tr');
+                    row.classList.add('border-b', 'hover:bg-gray-50');
+                    row.innerHTML = `
+                        <td class="px-6 py-4 whitespace-nowrap">${student.studentName}</td>
+                        <td class="px-6 py-4 whitespace-nowrap">${student.studentID}</td>
+                        <td class="px-6 py-4 whitespace-nowrap">${student.className}</td>
+                        <td class="px-6 py-4 whitespace-nowrap">${student.contactNumber}</td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <button onclick="editStudent('${student.id}')" class="text-indigo-600 hover:text-indigo-900 mr-2">Edit</button>
+                            <button onclick="deleteStudent('${student.id}')" class="text-red-600 hover:text-red-900">Delete</button>
+                        </td>
+                    `;
+                    studentsTableBody.appendChild(row);
+                });
+
+            } catch (error) {
+                console.error("Error fetching students: ", error);
+                studentsTableBody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-red-500">Error loading students. Please check the console.</td></tr>';
+            }
+        }
+
+        // Add or update a student
+        studentForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const studentID = document.getElementById('student-id').value;
+            const studentName = document.getElementById('student-name').value;
+            const className = document.getElementById('class-name').value;
+            const contactNumber = document.getElementById('contact-number').value;
+            const formStatus = document.getElementById('form-status');
+
+            const studentData = {
+                studentName,
+                studentID,
+                className,
+                contactNumber
+            };
+            
+            // Define the collection path, which is public to all authenticated users
+            const collectionPath = `artifacts/${appId}/public/data/students`;
+
+            try {
+                formStatus.textContent = 'Saving...';
+                formStatus.classList.remove('text-red-500', 'text-green-500');
+                formStatus.classList.add('text-blue-500');
+
+                if (document.getElementById('student-form').dataset.docId) {
+                    // Update existing student
+                    const docId = document.getElementById('student-form').dataset.docId;
+                    await setDoc(doc(db, collectionPath, docId), studentData);
+                    formStatus.textContent = 'Student updated successfully!';
+                } else {
+                    // Add new student
+                    await addDoc(collection(db, collectionPath), studentData);
+                    formStatus.textContent = 'Student added successfully!';
+                    studentForm.reset();
+                }
+
+                formStatus.classList.remove('text-blue-500');
+                formStatus.classList.add('text-green-500');
+                renderStudentsTable(); // Refresh the table
+            } catch (error) {
+                console.error("Error saving student data:", error);
+                formStatus.textContent = 'Error saving student data. Check console.';
+                formStatus.classList.remove('text-blue-500');
+                formStatus.classList.add('text-red-500');
+            }
+        });
+        
+        // Edit student (UI part)
+        window.editStudent = async (docId) => {
+            const collectionPath = `artifacts/${appId}/public/data/students`;
+            const docRef = doc(db, collectionPath, docId);
+            const docSnap = await getDoc(docRef);
+
+            if (docSnap.exists()) {
+                const data = docSnap.data();
+                document.getElementById('student-name').value = data.studentName;
+                document.getElementById('student-id').value = data.studentID;
+                document.getElementById('class-name').value = data.className;
+                document.getElementById('contact-number').value = data.contactNumber;
+                document.getElementById('student-form').dataset.docId = docId;
+                document.getElementById('form-title').textContent = 'Update Student';
+            }
+        };
+
+        // Delete a student
+        window.deleteStudent = async (docId) => {
+            // NOTE: Using a custom modal instead of alert()
+            const customConfirm = document.getElementById('custom-confirm');
+            customConfirm.classList.remove('hidden');
+            document.getElementById('confirm-text').textContent = "Are you sure you want to delete this student's record?";
+
+            document.getElementById('confirm-yes').onclick = async () => {
+                const collectionPath = `artifacts/${appId}/public/data/students`;
+                try {
+                    await deleteDoc(doc(db, collectionPath, docId));
+                    console.log("Student successfully deleted!");
+                    renderStudentsTable(); // Refresh the table
+                } catch (error) {
+                    console.error("Error deleting student:", error);
+                } finally {
+                    customConfirm.classList.add('hidden');
+                }
+            };
+
+            document.getElementById('confirm-no').onclick = () => {
+                customConfirm.classList.add('hidden');
+            };
+        };
+
+        // --- Message Management (Firestore) ---
+        const messageForm = document.getElementById('message-form');
+        const messagesList = document.getElementById('messages-list');
+
+        messageForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const messageText = document.getElementById('message-text').value;
+            const messageStatus = document.getElementById('message-status');
+
+            if (!messageText.trim()) {
+                messageStatus.textContent = 'Message cannot be empty.';
+                messageStatus.classList.add('text-red-500');
+                return;
+            }
+
+            const collectionPath = `artifacts/${appId}/public/data/messages`;
+            const messageData = {
+                content: messageText,
+                sender: userId, // The admin's user ID
+                timestamp: serverTimestamp()
+            };
+
+            try {
+                messageStatus.textContent = 'Sending message...';
+                messageStatus.classList.remove('text-red-500', 'text-green-500');
+                messageStatus.classList.add('text-blue-500');
+
+                await addDoc(collection(db, collectionPath), messageData);
+
+                messageStatus.textContent = 'Message sent successfully!';
+                messageStatus.classList.remove('text-blue-500');
+                messageStatus.classList.add('text-green-500');
+                messageForm.reset();
+            } catch (error) {
+                console.error("Error sending message:", error);
+                messageStatus.textContent = 'Error sending message. Check console.';
+                messageStatus.classList.remove('text-blue-500');
+                messageStatus.classList.add('text-red-500');
+            }
+        });
+
+        // Render messages from Firestore (real-time)
+        function renderMessages() {
+            const collectionPath = `artifacts/${appId}/public/data/messages`;
+            // Note: Firebase doesn't support orderBy() in this environment, so we'll fetch all and sort manually
+            const q = query(collection(db, collectionPath));
+            
+            // onSnapshot will listen for real-time updates
+            onSnapshot(q, (querySnapshot) => {
+                let messages = [];
+                querySnapshot.forEach((doc) => {
+                    messages.push({ id: doc.id, ...doc.data() });
+                });
+                
+                // Sort messages by timestamp manually
+                messages.sort((a, b) => (a.timestamp?.seconds || 0) - (b.timestamp?.seconds || 0));
+
+                messagesList.innerHTML = '';
+                if (messages.length === 0) {
+                    messagesList.innerHTML = '<p class="text-center text-gray-500">No messages sent yet.</p>';
+                } else {
+                    messages.forEach(message => {
+                        const messageDiv = document.createElement('div');
+                        messageDiv.classList.add('bg-gray-100', 'p-3', 'rounded-md', 'mb-2', 'shadow-sm');
+                        const date = message.timestamp ? new Date(message.timestamp.seconds * 1000).toLocaleString() : 'N/A';
+                        messageDiv.innerHTML = `
+                            <p class="text-sm text-gray-800">${message.content}</p>
+                            <p class="text-xs text-gray-500 mt-1">Sent by: ${message.sender} on ${date}</p>
+                        `;
+                        messagesList.appendChild(messageDiv);
+                    });
+                }
+            });
+        }
+
+
+        // Function to set up all event listeners
+        function setupEventListeners() {
+            document.getElementById('nav-dashboard').addEventListener('click', showDashboard);
+            document.getElementById('nav-manage-students').addEventListener('click', showManageStudents);
+            document.getElementById('nav-analytics').addEventListener('click', showAnalytics);
+            document.getElementById('nav-fees').addEventListener('click', showFees);
+            document.getElementById('nav-manage-staff').addEventListener('click', showManageStaff);
+            document.getElementById('nav-messages').addEventListener('click', showMessages);
+
+            document.getElementById('confirm-no').addEventListener('click', () => {
+                document.getElementById('custom-confirm').classList.add('hidden');
+            });
+
+            // Initial setup
+            showDashboard();
+        }
+
+        // Initialize Firebase on window load
+        window.onload = initializeFirebase;
+    </script>
+</head>
+<body class="bg-gray-100 font-sans leading-normal tracking-normal">
+
+<!-- Custom Confirmation Modal (replaces alert and confirm) -->
+<div id="custom-confirm" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full">
+    <div class="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
+        <div class="mt-3 text-center">
+            <h3 class="text-lg leading-6 font-medium text-gray-900">Confirm Action</h3>
+            <div class="mt-2 px-7 py-3">
+                <p id="confirm-text" class="text-sm text-gray-500"></p>
+            </div>
+            <div class="items-center px-4 py-3">
+                <button id="confirm-yes" class="px-4 py-2 bg-red-600 text-white text-base font-medium rounded-md w-24 shadow-sm hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500">
+                    Yes
+                </button>
+                <button id="confirm-no" class="px-4 py-2 bg-gray-300 text-black text-base font-medium rounded-md w-24 shadow-sm hover:bg-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-500 ml-2">
+                    No
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="flex h-screen bg-gray-200">
+    <!-- Sidebar -->
+    <div class="flex flex-col w-64 bg-gray-800 text-white">
+        <div class="h-16 flex items-center justify-center p-4">
+            <h1 class="text-xl font-bold">Firm Foundation Academy</h1>
+        </div>
+        <nav class="flex-1 px-2 py-4 space-y-2">
+            <a id="nav-dashboard" href="#" class="flex items-center space-x-2 p-2 rounded-md hover:bg-gray-700">
+                <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 011 1v4a1 1 001 1h3a1 1 001-1v-10M9 21h6" />
+                </svg>
+                <span>Dashboard</span>
+            </a>
+            <a id="nav-manage-students" href="#" class="flex items-center space-x-2 p-2 rounded-md hover:bg-gray-700">
+                <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm-6-2a2 2 0 11-4 0 2 2 0 014 0zm10.586-3.707a2 2 0 00-2.828-2.828l-3.232 3.232a2 2 0 002.828 2.828l3.232-3.232z" />
+                </svg>
+                <span>Manage Students</span>
+            </a>
+            <a id="nav-analytics" href="#" class="flex items-center space-x-2 p-2 rounded-md hover:bg-gray-700">
+                <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0h6" />
+                </svg>
+                <span>Analytics</span>
+            </a>
+            <a id="nav-fees" href="#" class="flex items-center space-x-2 p-2 rounded-md hover:bg-gray-700">
+                <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9v2m0 4v2m-4-6h.01M7 9h.01M7 13h.01M17 13h.01M12 13h.01M12 9h.01M12 17h.01M7 17h.01M17 17h.01M12 5h.01M7 5h.01M17 5h.01M19 12a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+                <span>Fee Management</span>
+            </a>
+            <a id="nav-manage-staff" href="#" class="flex items-center space-x-2 p-2 rounded-md hover:bg-gray-700">
+                <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-5 0V4a2 2 0 012-2h2a2 2 0 012 2v2M8 12h8m-4 4h.01" />
+                </svg>
+                <span>Manage Staff</span>
+            </a>
+            <!-- New Messages Nav Link -->
+            <a id="nav-messages" href="#" class="flex items-center space-x-2 p-2 rounded-md hover:bg-gray-700">
+                <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 20h6a2 2 0 002-2V6a2 2 0 00-2-2H9a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+                <span>Messages</span>
+            </a>
+        </nav>
+    </div>
+
+    <!-- Main Content -->
+    <div class="flex-1 flex flex-col overflow-hidden">
+        <header class="flex items-center justify-between p-4 bg-white border-b border-gray-200">
+            <div class="flex items-center space-x-4">
+                <h2 class="text-2xl font-semibold text-gray-800">Admin Dashboard</h2>
+            </div>
+            <div class="flex items-center space-x-4">
+                <span class="text-sm font-medium text-gray-600">User ID: <span id="current-user-id" class="font-bold"></span></span>
+            </div>
+        </header>
+
+        <main class="flex-1 overflow-x-hidden overflow-y-auto bg-gray-200 p-4">
+
+            <!-- Welcome Dashboard Content -->
+            <div id="dashboard-content" class="p-6 bg-white rounded-lg shadow-md">
+                <h3 class="text-xl font-bold text-gray-800">Welcome to the Admin Panel!</h3>
+                <p class="mt-2 text-gray-600">This dashboard provides a comprehensive overview of Firm Foundation Academy's operations. Use the navigation bar on the left to manage student records, view financial analytics, and more.</p>
+                <div class="mt-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <!-- Quick Stats Cards -->
+                    <div class="p-4 bg-blue-100 rounded-lg shadow-sm">
+                        <h4 class="text-lg font-semibold text-blue-800">Total Students</h4>
+                        <p class="text-3xl font-bold text-blue-900 mt-2">500</p>
+                    </div>
+                    <div class="p-4 bg-green-100 rounded-lg shadow-sm">
+                        <h4 class="text-lg font-semibold text-green-800">Fees Collected</h4>
+                        <p class="text-3xl font-bold text-green-900 mt-2">$250,000</p>
+                    </div>
+                    <div class="p-4 bg-yellow-100 rounded-lg shadow-sm">
+                        <h4 class="text-lg font-semibold text-yellow-800">Pending Payments</h4>
+                        <p class="text-3xl font-bold text-yellow-900 mt-2">$15,000</p>
+                    </div>
+                    <div class="p-4 bg-red-100 rounded-lg shadow-sm">
+                        <h4 class="text-lg font-semibold text-red-800">Active Staff</h4>
+                        <p class="text-3xl font-bold text-red-900 mt-2">45</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Admin Sections (Hidden by default) -->
+            <div id="admin-container" class="hidden">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 id="section-title" class="text-3xl font-bold text-gray-800"></h3>
+                </div>
+
+                <!-- Manage Students Section -->
+                <div id="manage-students" class="hidden bg-white p-6 rounded-lg shadow-md">
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div class="lg:col-span-1">
+                            <h4 id="form-title" class="text-2xl font-semibold mb-4">Add New Student</h4>
+                            <form id="student-form" class="space-y-4">
+                                <div>
+                                    <label for="student-name" class="block text-sm font-medium text-gray-700">Student Name</label>
+                                    <input type="text" id="student-name" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                </div>
+                                <div>
+                                    <label for="student-id" class="block text-sm font-medium text-gray-700">Student ID</label>
+                                    <input type="text" id="student-id" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                </div>
+                                <div>
+                                    <label for="class-name" class="block text-sm font-medium text-gray-700">Class Name</label>
+                                    <input type="text" id="class-name" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                </div>
+                                <div>
+                                    <label for="contact-number" class="block text-sm font-medium text-gray-700">Contact Number</label>
+                                    <input type="tel" id="contact-number" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                </div>
+                                <button type="submit" class="w-full px-4 py-2 text-white font-semibold bg-indigo-600 rounded-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                    Save Student
+                                </button>
+                                <div id="form-status" class="mt-2 text-center text-sm font-semibold"></div>
+                            </form>
+                        </div>
+
+                        <div class="lg:col-span-2 overflow-x-auto">
+                            <h4 class="text-2xl font-semibold mb-4">Student Records</h4>
+                            <div class="overflow-hidden border border-gray-200 rounded-lg shadow-sm">
+                                <table class="min-w-full divide-y divide-gray-200">
+                                    <thead class="bg-gray-50">
+                                        <tr>
+                                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
+                                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ID</th>
+                                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Class</th>
+                                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Contact</th>
+                                            <th scope="col" class="relative px-6 py-3"><span class="sr-only">Actions</span></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="students-table-body" class="bg-white divide-y divide-gray-200">
+                                        <!-- Data will be populated here by JavaScript -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Analytics Section (Placeholder) -->
+                <div id="analytics" class="hidden bg-white p-6 rounded-lg shadow-md">
+                    <p>Financial analytics and reports will be displayed here.</p>
+                </div>
+
+                <!-- Fees Section (Placeholder) -->
+                <div id="fees" class="hidden bg-white p-6 rounded-lg shadow-md">
+                    <p>Fee management tools and payment tracking will be displayed here.</p>
+                </div>
+
+                <!-- Manage Staff Section (Placeholder) -->
+                <div id="manage-staff" class="hidden bg-white p-6 rounded-lg shadow-md">
+                    <p>Staff records and roles will be managed here.</p>
+                </div>
+
+                <!-- New Messages Section -->
+                <div id="messages" class="hidden bg-white p-6 rounded-lg shadow-md">
+                    <h4 class="text-2xl font-semibold mb-4">Send a New Message</h4>
+                    <form id="message-form" class="space-y-4 mb-6">
+                        <div>
+                            <label for="message-text" class="block text-sm font-medium text-gray-700">Message Content</label>
+                            <textarea id="message-text" rows="4" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"></textarea>
+                        </div>
+                        <button type="submit" class="w-full px-4 py-2 text-white font-semibold bg-indigo-600 rounded-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            Send Message
+                        </button>
+                        <div id="message-status" class="mt-2 text-center text-sm font-semibold"></div>
+                    </form>
+
+                    <h4 class="text-2xl font-semibold mb-4">Sent Messages</h4>
+                    <div id="messages-list" class="space-y-4">
+                        <!-- Messages will be rendered here -->
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+</div>
+
+</body>
+</html>

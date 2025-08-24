@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Firm Foundation Academy - Fee Payment System</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f2f5;
+        }
+        .container-bg {
+            background: linear-gradient(135deg, #4F46E5 0%, #6366F1 100%);
+        }
+        .btn-gradient {
+            background-image: linear-gradient(to right, #6366F1 0%, #818CF8  51%, #6366F1  100%);
+            margin: 10px;
+            text-align: center;
+            text-transform: uppercase;
+            transition: 0.5s;
+            background-size: 200% auto;
+            color: white;            
+            box-shadow: 0 0 20px #eee;
+            border-radius: 10px;
+            display: block;
+        }
+
+        .btn-gradient:hover {
+            background-position: right center; /* change the direction of the change on hover */
+            color: #fff;
+            text-decoration: none;
+        }
+
+        .fade-in-up {
+            animation: fadeInUp 1s ease-out;
+        }
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex flex-col min-h-screen">
+
+    <!-- Header and Main Content -->
+    <main class="flex-grow flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
+        <div class="max-w-7xl w-full mx-auto container-bg shadow-xl rounded-2xl overflow-hidden md:flex md:flex-row-reverse">
+            <!-- Right-hand side for Login/Signup -->
+            <div class="w-full md:w-1/2 p-8 lg:p-16 flex flex-col items-center justify-center text-center bg-white fade-in-up">
+                <div class="w-full max-w-sm">
+                    <div class="mb-8">
+                        <img class="mx-auto h-16 w-auto" src="Logo.webp" alt="Firm Foundation Academy Logo">
+                        <h2 class="mt-6 text-3xl font-bold tracking-tight text-gray-900">
+                            Welcome Back!
+                        </h2>
+                        <p class="mt-2 text-sm text-gray-600">
+                            Please sign in to access the system.
+                        </p>
+                    </div>
+                    <div class="space-y-4">
+                        <button class="w-full py-3 px-4 rounded-xl text-lg font-semibold text-white btn-gradient">
+                            <a href="/Login/Login.html">Login</a>
+                        </button>
+                        <button class="w-full py-3 px-4 rounded-xl text-lg font-semibold text-indigo-600 bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 transition duration-300 ease-in-out">
+                            <a href="/SignUp/SignUp.html">Sign Up</a>
+                        </button>
+                    </div>
+                    <div class="mt-8 text-sm text-gray-500">
+                        <p>Need help? <a href="https://api.whatsapp.com/send/?phone=233240443532&text&type=phone_number&app_absent=0" class="font-medium text-indigo-600 hover:text-indigo-500">Contact Support</a></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Left-hand side for Welcome Message and Info -->
+            <div class="w-full md:w-1/2 p-8 lg:p-16 text-white flex flex-col justify-center fade-in-up">
+                <div class="text-center md:text-left">
+                    <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-tight">
+                        The Smart Pay
+                    </h1>
+                    <p class="mt-4 text-lg sm:text-xl lg:text-2xl font-light opacity-90">
+                        Welcome to the web-based fee payment system for Firm Foundation Academy. Streamlining financial transactions for a better academic experience.
+                    </p>
+                </div>
+                <div class="mt-8">
+                    <ul class="space-y-4">
+                        <li class="flex items-start">
+                            <i class="fas fa-check-circle text-green-300 mt-1 mr-3 text-xl"></i>
+                            <span class="text-base opacity-80">
+                                Secure Transactions: All payments are processed through a secure gateway.
+                            </span>
+                        </li>
+                        <li class="flex items-start">
+                            <i class="fas fa-check-circle text-green-300 mt-1 mr-3 text-xl"></i>
+                            <span class="text-base opacity-80">
+                                Real-time Updates: Track your payment status and view records instantly.
+                            </span>
+                        </li>
+                        <li class="flex items-start">
+                            <i class="fas fa-check-circle text-green-300 mt-1 mr-3 text-xl"></i>
+                            <span class="text-base opacity-80">
+                                24/7 Accessibility: Access the system from any device, anytime, anywhere.
+                            </span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white text-gray-600 py-8 px-4 sm:px-6 lg:px-8 shadow-inner border-t border-gray-200">
+        <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-8">
+            <!-- Location -->
+            <div>
+                <h4 class="text-lg font-bold mb-3 text-gray-900">Our Location</h4>
+                <p>Firm Foundation Academy</p>
+                <p>123 School Road</p>
+                <p>Accra, Ghana</p>
+                <p class="mt-2"><a href="#" class="text-indigo-600 hover:underline">View on Map</a></p>
+            </div>
+            <!-- Contact -->
+            <div>
+                <h4 class="text-lg font-bold mb-3 text-gray-900">Contact Us</h4>
+                <p>Email: <a href="mailto:info@firmfoundation.edu" class="text-indigo-600 hover:underline">info@firmfoundation.edu</a></p>
+                <p>Phone: <a href="tel:+233-55-123-4567" class="text-indigo-600 hover:underline">+233 55 123 4567</a></p>
+            </div>
+            <!-- Feedback & Enquiries -->
+            <div>
+                <h4 class="text-lg font-bold mb-3 text-gray-900">Feedback & Enquiries</h4>
+                <p>We value your feedback. For any enquiries, please reach out to us.</p>
+                <button class="mt-4 px-4 py-2 bg-indigo-50 text-indigo-600 border border-indigo-200 rounded-md hover:bg-indigo-100 transition duration-300">
+                   <a href="https://api.whatsapp.com/send/?phone=233240443532&text&type=phone_number&app_absent=0">Send us a message</a>
+                </button>
+            </div>
+            <!-- Copyright -->
+            <div class="md:text-right">
+                <img class="mb-3 md:ml-auto h-12 w-auto" src="Logo.webp" alt="Firm Foundation Academy Logo">
+                <p>Firm Foundation Academy
+                    <br>
+                    <p>All Rights Reserved</p>
+                    &copy; 2025
+                </p>
+                
+            </div>
+        </div>
+    </footer>
+</body>
+</html>
